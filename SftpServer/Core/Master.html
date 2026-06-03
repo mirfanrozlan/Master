@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master SFTP Server Control Panel</title>
+    <style>
+        :root {
+            --bg-color: #f3f4f6;
+            --panel-bg: #ffffff;
+            --border-color: #d1d5db;
+            --text-color: #1f2937;
+            --text-muted: #6b7280;
+            --color-primary: #2563eb;
+            --color-success: #16a34a;
+            --color-danger: #dc2626;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Login Overlay */
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 30px;
+            width: 380px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .login-title {
+            font-size: 18px;
+            font-weight: 700;
+            text-align: center;
+            color: #111827;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logo-section h1 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .logo-section p {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .server-status-badge {
+            display: flex;
+            align-items: center;
+            background: #f3f4f6;
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-running {
+            background: var(--color-success);
+        }
+        .status-stopped {
+            background: var(--color-danger);
+        }
+
+        /* Tabs Nav */
+        .tabs-header {
+            display: flex;
+            background: #e5e7eb;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 20px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #4b5563;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn:hover {
+            color: #111827;
+        }
+        .tab-btn.active {
+            color: var(--color-primary);
+            border-bottom-color: var(--color-primary);
+        }
+
+        .tab-content {
+            display: none;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Local Server Tab Content Split */
+        .server-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 20px;
+            padding: 20px;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        .config-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            color: #111827;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 3fr;
+            gap: 12px;
+        }
+
+        label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #4b5563;
+        }
+
+        input[type="text"], input[type="number"], input[type="password"] {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 6px 10px;
+            color: var(--text-color);
+            font-size: 13px;
+            width: 100%;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--color-primary);
+        }
+
+        .users-table-container {
+            max-height: 140px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th, td {
+            padding: 6px 10px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background: #f9fafb;
+            color: #4b5563;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+
+        .btn-icon {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+        }
+        .btn-icon:hover {
+            color: var(--color-danger);
+        }
+
+        .user-add-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        button.primary-btn {
+            background: var(--color-primary);
+            color: #ffffff;
+            border: 1px solid #1d4ed8;
+            border-radius: 4px;
+            padding: 6px 12px;
+            font-weight: 500;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .server-control-center {
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .toggle-btn {
+            width: 100%;
+            border: 1px solid transparent;
+            padding: 10px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .toggle-start {
+            background: var(--color-success);
+            color: #ffffff;
+            border-color: #15803d;
+        }
+        .toggle-stop {
+            background: var(--color-danger);
+            color: #ffffff;
+            border-color: #b91c1c;
+        }
+
+        /* Terminal styling */
+        .terminal-container {
+            background: #1e1e1e;
+            border: 1px solid #333333;
+            border-radius: 6px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 480px;
+        }
+
+        .terminal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333333;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+        }
+
+        .terminal-title {
+            font-family: monospace;
+            font-size: 12px;
+            color: #a3a3a3;
+        }
+
+        .terminal-body {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 11px;
+            line-height: 1.5;
+            overflow-y: auto;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            color: #d4d4d4;
+        }
+
+        .log-entry {
+            padding: 2px 0;
+        }
+        .log-time {
+            color: #6b7280;
+            margin-right: 6px;
+        }
+        .log-success { color: #4ade80; }
+        .log-info { color: #d4d4d4; }
+        .log-warn { color: #facc15; }
+        .log-error { color: #f87171; }
+
+        /* LocalSend style panel */
+        .localsend-panel {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .localsend-title {
+            font-weight: 700;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .localsend-badge {
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+        .localsend-row {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .localsend-label {
+            font-size: 9px;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+        .localsend-value {
+            font-family: monospace;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: #334155;
+        }
+
+        /* Client Connection Tab */
+        .client-connection-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #e5e7eb;
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 20px;
+            font-size: 12px;
+        }
+
+        .client-connection-bar label {
+            font-weight: 600;
+            color: #4b5563;
+        }
+
+        .client-connection-bar input {
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 12px;
+        }
+
+        .client-workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            flex-grow: 1;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        .client-pane {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .client-pane-left {
+            border-right: 1px solid var(--border-color);
+        }
+
+        .pane-header {
+            background: #f9fafb;
+            border-bottom: 1px solid var(--border-color);
+            padding: 6px 15px;
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .path-input {
+            font-family: monospace;
+            border: none;
+            background: transparent;
+            width: 100%;
+            font-weight: 500;
+            color: #374151;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .list-container {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        tr.selected {
+            background: #dbeafe !important;
+            color: #1e40af;
+        }
+
+        /* Footer */
+        footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 20px;
+            background: #ffffff;
+            border-top: 1px solid var(--border-color);
+            font-size: 12px;
+        }
+
+        .progress-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        progress {
+            width: 150px;
+            height: 10px;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            padding: 8px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: #f3f4f6;
+        }
+
+        .toolbar-btn {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .toolbar-btn:hover:not(:disabled) {
+            background: #f9fafb;
+            border-color: #9ca3af;
+        }
+        .toolbar-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Login Overlay Screen -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-card">
+            <div class="login-title">Master Server Authorization</div>
+            <p style="font-size: 12px; color: var(--text-muted); text-align: center;">Enter the security PIN from the console to unlock administrative control.</p>
+            <div class="form-group">
+                <label for="txtLoginPassword">Master Password PIN:</label>
+                <input type="password" id="txtLoginPassword" placeholder="PIN">
+            </div>
+            <button type="button" class="primary-btn" id="btnLogin" style="padding: 10px;">Log In</button>
+            <div id="lblLoginError" style="color: var(--color-danger); text-align: center; font-size: 12px; display: none;">Invalid Password PIN.</div>
+        </div>
+    </div>
+
+    <!-- Header Section -->
+    <header>
+        <div class="logo-section">
+            <h1>SFTP Master Console</h1>
+            <p>Administration Control Center</p>
+        </div>
+        <div class="server-status-badge">
+            <span id="headerStatusDot" class="status-dot status-stopped"></span>
+            <span id="headerStatusText">STOPPED</span>
+        </div>
+    </header>
+
+    <!-- Tab Selection Bar -->
+    <div class="tabs-header">
+        <button class="tab-btn active" onclick="switchTab('server')">Local Server Manager</button>
+        <button class="tab-btn" onclick="switchTab('client')">Remote Client Explorer</button>
+    </div>
+
+    <!-- Tab 1: Server Config Manager -->
+    <div class="tab-content active" id="tabServer">
+        <div class="server-grid">
+            <div class="config-card">
+                <div class="card-title">Local Server Configuration</div>
+
+                <!-- LocalSend Style Discovery Panel -->
+                <div class="localsend-panel">
+                    <div class="localsend-title">
+                        <span>📡 Device Name:</span>
+                        <span class="localsend-badge" id="lblServerName">Generating...</span>
+                    </div>
+                    <div class="localsend-row">
+                        <span class="localsend-label">Local LAN Address</span>
+                        <div class="localsend-value" id="lblLocalIPs">Detecting IP...</div>
+                    </div>
+                    <div class="localsend-row">
+                        <span class="localsend-label">Credentials</span>
+                        <div class="localsend-value">
+                            User: <strong id="lblGenUser">sftp</strong> | Pass: <strong id="lblGenPass">...</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="serverPort">Port</label>
+                        <input type="number" id="serverPort" value="2222" min="1" max="65535">
+                    </div>
+                    <div class="form-group">
+                        <label for="sharedFolder">Shared Folder Root</label>
+                        <input type="text" id="sharedFolder" placeholder="e.g. /Users/macbook/Downloads">
+                    </div>
+                </div>
+
+                <div class="server-control-center">
+                    <button id="btnToggleServer" class="toggle-btn toggle-start">Start Server</button>
+                </div>
+            </div>
+
+            <!-- Terminal logs window -->
+            <div class="terminal-container">
+                <div class="terminal-header">
+                    <div class="terminal-title">&gt;_ LIVE LOCAL SERVER LOGS</div>
+                    <div class="terminal-actions">
+                        <label><input type="checkbox" id="autoScrollCheck" checked> Auto-Scroll</label>
+                        <button class="btn-icon" id="btnClearLogs">Clear Console</button>
+                    </div>
+                </div>
+                <div class="terminal-body" id="logConsole">
+                    <div class="log-entry log-info"><span class="log-time">00:00:00</span>Dashboard session initialized.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-content" id="tabClient">
+        <!-- Client Connection & Discovery Bar -->
+        <div class="client-connection-bar" style="background: #f1f5f9; display: flex; align-items: center; gap: 12px; padding: 8px 20px; font-size: 12px; border-bottom: 1px solid var(--border-color);">
+            <span style="font-weight: 700; color: #1e293b;">📡 Active Client:</span>
+            <select id="selDiscoveredClients" style="padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px; background: #ffffff; min-width: 250px;">
+                <option value="">-- No Active Clients Detected --</option>
+            </select>
+            <button id="btnRefreshDiscovered" class="primary-btn" style="padding: 3px 8px; font-size: 11px;">Refresh</button>
+
+            <!-- Hidden inputs to store credentials for the API calls -->
+            <input type="hidden" id="txtClientHost" value="127.0.0.1">
+            <input type="hidden" id="txtClientPort" value="2222">
+            <input type="hidden" id="txtClientUser" value="sftp">
+            <input type="hidden" id="txtClientPass" value="">
+
+            <span id="lblClientStatus" style="margin-left: 15px; font-weight: bold; color: var(--color-danger);">DISCONNECTED</span>
+            
+            <button id="btnClientConnect" class="primary-btn" style="padding: 4px 12px; display: none;">Connect</button>
+        </div>
+
+        <!-- Client Action Bar -->
+        <div class="toolbar">
+            <button id="btnUpload" class="toolbar-btn" disabled>⬆ Upload to Client</button>
+            <button id="btnDownload" class="toolbar-btn" disabled>⬇ Download from Client</button>
+            <button id="btnDelete" class="toolbar-btn" disabled>❌ Delete on Client</button>
+            <button id="btnNewFolder" class="toolbar-btn" disabled>📁 New Folder on Client</button>
+            <button id="btnRefresh" class="toolbar-btn" disabled>🔄 Refresh Lists</button>
+        </div>
+
+        <!-- Client Dual-Pane View -->
+        <div class="client-workspace">
+            <!-- Left Pane: Local Files on Master -->
+            <div class="client-pane client-pane-left">
+                <div class="pane-header">
+                    <span>💻 Local Files (Master)</span>
+                    <input type="text" id="txtLocalPath" class="path-input" readonly>
+                </div>
+                <div class="list-container">
+                    <table id="tblLocal">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th style="width: 90px;">Size</th>
+                                <th style="width: 90px;">Type</th>
+                            </tr>
+                        </thead>
+                        <tbody id="localListBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right Pane: Client Remote Files -->
+            <div class="client-pane">
+                <div class="pane-header">
+                    <span>🌐 Remote Files (Client Device)</span>
+                    <input type="text" id="txtRemotePath" class="path-input" readonly>
+                </div>
+                <div class="list-container">
+                    <table id="tblRemote">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th style="width: 90px;">Size</th>
+                                <th style="width: 110px;">Attributes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="remoteListBody">
+                            <tr>
+                                <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">Client not connected. Connect using the bar above.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Footer -->
+        <footer>
+            <div id="lblTransferStatus">Ready. Connect to a Client to browse files.</div>
+            <div class="progress-container">
+                <progress id="progressBar" value="0" max="100"></progress>
+                <span id="lblProgressPercent" style="font-weight: bold;">0%</span>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let isClientConnected = false;
+        let selectedLocal = null;
+        let selectedRemote = null;
+
+        // Login elements
+        const loginOverlay = document.getElementById('loginOverlay');
+        const txtLoginPassword = document.getElementById('txtLoginPassword');
+        const btnLogin = document.getElementById('btnLogin');
+        const lblLoginError = document.getElementById('lblLoginError');
+
+        // Server elements
+        const headerStatusDot = document.getElementById('headerStatusDot');
+        const headerStatusText = document.getElementById('headerStatusText');
+        const serverPort = document.getElementById('serverPort');
+        const sharedFolder = document.getElementById('sharedFolder');
+        const btnToggleServer = document.getElementById('btnToggleServer');
+        const logConsole = document.getElementById('logConsole');
+        const btnClearLogs = document.getElementById('btnClearLogs');
+        const autoScrollCheck = document.getElementById('autoScrollCheck');
+        
+        // LocalSend elements
+        const lblServerName = document.getElementById('lblServerName');
+        const lblLocalIPs = document.getElementById('lblLocalIPs');
+        const lblGenUser = document.getElementById('lblGenUser');
+        const lblGenPass = document.getElementById('lblGenPass');
+
+        // Client elements
+        const txtClientHost = document.getElementById('txtClientHost');
+        const txtClientPort = document.getElementById('txtClientPort');
+        const txtClientUser = document.getElementById('txtClientUser');
+        const txtClientPass = document.getElementById('txtClientPass');
+        const btnClientConnect = document.getElementById('btnClientConnect');
+        const lblClientStatus = document.getElementById('lblClientStatus');
+
+        const btnUpload = document.getElementById('btnUpload');
+        const btnDownload = document.getElementById('btnDownload');
+        const btnDelete = document.getElementById('btnDelete');
+        const btnNewFolder = document.getElementById('btnNewFolder');
+        const btnRefresh = document.getElementById('btnRefresh');
+
+        const txtLocalPath = document.getElementById('txtLocalPath');
+        const txtRemotePath = document.getElementById('txtRemotePath');
+        const localListBody = document.getElementById('localListBody');
+        const remoteListBody = document.getElementById('remoteListBody');
+        const lblTransferStatus = document.getElementById('lblTransferStatus');
+        const progressBar = document.getElementById('progressBar');
+        const lblProgressPercent = document.getElementById('lblProgressPercent');
+
+        const selDiscoveredClients = document.getElementById('selDiscoveredClients');
+        const btnRefreshDiscovered = document.getElementById('btnRefreshDiscovered');
+
+        // Handle Session authentication logic
+        btnLogin.addEventListener('click', async () => {
+            const password = txtLoginPassword.value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+            });
+            const data = await res.json();
+            if (data.success) {
+                loginOverlay.style.display = 'none';
+                initDashboard();
+            } else {
+                lblLoginError.style.display = 'block';
+            }
+        });
+
+        // Toggle Tab Views
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            if (tabName === 'server') {
+                document.querySelector('.tab-btn[onclick*="server"]').classList.add('active');
+                document.getElementById('tabServer').classList.add('active');
+            } else {
+                document.querySelector('.tab-btn[onclick*="client"]').classList.add('active');
+                document.getElementById('tabClient').classList.add('active');
+                // Sync file trees on tab switch
+                loadLocalFiles();
+                fetchDiscoveredClients();
+            }
+        }
+
+        async function initDashboard() {
+            await fetchStatus();
+            setInterval(fetchStatus, 1000);
+            
+            // Poll LAN discovery every 5 seconds
+            fetchDiscoveredClients();
+            setInterval(fetchDiscoveredClients, 5000);
+        }
+
+        // Poll API status & update UI
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status');
+                if (res.status === 401) {
+                    loginOverlay.style.display = 'flex';
+                    return;
+                }
+                const data = await res.json();
+
+                // 1. Sync server controls
+                isRunning = data.isRunning;
+                updateServerStatusUI(isRunning);
+
+                if (document.activeElement !== serverPort) serverPort.value = data.port;
+                if (document.activeElement !== sharedFolder) sharedFolder.value = data.sharedFolder;
+
+                // LocalSend sync
+                if (lblServerName) lblServerName.innerText = data.serverName;
+                if (lblGenUser) lblGenUser.innerText = data.generatedUser;
+                if (lblGenPass) lblGenPass.innerText = data.generatedPassword;
+                if (lblLocalIPs && data.localIPs) {
+                    lblLocalIPs.innerText = data.localIPs.map(ip => `${ip}:${data.port}`).join('  |  ');
+                }
+
+                syncLogs(data.logs);
+
+                // 2. Sync client explorer controls
+                isClientConnected = data.clientConnected;
+                txtLocalPath.value = data.localPath;
+                txtRemotePath.value = data.remotePath;
+
+                progressBar.value = data.transferProgress;
+                lblProgressPercent.innerText = Math.round(data.transferProgress) + "%";
+                if (data.transferStatus) {
+                    lblTransferStatus.innerText = data.transferStatus;
+                }
+
+                updateClientUI(isClientConnected);
+            } catch (err) {
+                console.error("Dashboard poll failure: ", err);
+            }
+        }
+
+        function updateServerStatusUI(running) {
+            if (running) {
+                headerStatusDot.className = 'status-dot status-running';
+                headerStatusText.innerText = 'RUNNING';
+                headerStatusText.style.color = 'var(--color-success)';
+                btnToggleServer.className = 'toggle-btn toggle-stop';
+                btnToggleServer.innerText = 'Stop Server';
+                serverPort.disabled = true;
+                sharedFolder.disabled = true;
+            } else {
+                headerStatusDot.className = 'status-dot status-stopped';
+                headerStatusText.innerText = 'STOPPED';
+                headerStatusText.style.color = 'var(--color-danger)';
+                btnToggleServer.className = 'toggle-btn toggle-start';
+                btnToggleServer.innerText = 'Start Server';
+                serverPort.disabled = false;
+                sharedFolder.disabled = false;
+            }
+        }
+
+        function updateClientUI(connected) {
+            if (connected) {
+                btnClientConnect.innerText = "Disconnect";
+                btnClientConnect.className = "toggle-btn toggle-stop";
+                btnClientConnect.style.width = "auto";
+                btnClientConnect.style.padding = "4px 12px";
+                btnClientConnect.style.display = "inline-block"; // Show disconnect button next to status
+                
+                lblClientStatus.innerText = "CONNECTED";
+                lblClientStatus.style.color = "var(--color-success)";
+
+                btnUpload.disabled = false;
+                btnDownload.disabled = false;
+                btnDelete.disabled = false;
+                btnNewFolder.disabled = false;
+                btnRefresh.disabled = false;
+            } else {
+                btnClientConnect.style.display = "none"; // Hide button when disconnected
+                
+                lblClientStatus.innerText = "DISCONNECTED";
+                lblClientStatus.style.color = "var(--color-danger)";
+
+                // Clear dropdown selection if not connected
+                if (selDiscoveredClients.value !== "") {
+                    selDiscoveredClients.value = "";
+                }
+
+                btnUpload.disabled = true;
+                btnDownload.disabled = true;
+                btnDelete.disabled = true;
+                btnNewFolder.disabled = true;
+                btnRefresh.disabled = true;
+
+                remoteListBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">Client not connected. Select an active client above.</td></tr>`;
+            }
+        }
+
+        async function disconnectClient() {
+            lblTransferStatus.innerText = "Disconnecting...";
+            await fetch('/api/client/disconnect', { method: 'POST' });
+            if (selDiscoveredClients.value !== "") {
+                selDiscoveredClients.value = "";
+            }
+            await fetchStatus();
+        }
+
+        // Connect to Remote client SFTP Server
+        btnClientConnect.addEventListener('click', async () => {
+            if (isClientConnected) {
+                await disconnectClient();
+            }
+        });
+
+        // Load local file trees
+        async function loadLocalFiles() {
+            const res = await fetch('/api/local/list');
+            if (res.status === 401) return;
+            const files = await res.json();
+            
+            localListBody.innerHTML = '';
+            selectedLocal = null;
+
+            files.forEach(file => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${escapeHtml(file.name)}</td>
+                    <td>${escapeHtml(file.sizeDisplay)}</td>
+                    <td>${escapeHtml(file.type)}</td>
+                `;
+                
+                tr.addEventListener('click', () => {
+                    document.querySelectorAll('#tblLocal tbody tr').forEach(r => r.classList.remove('selected'));
+                    tr.classList.add('selected');
+                    selectedLocal = file;
+                });
+
+                tr.addEventListener('dblclick', async () => {
+                    if (file.isDirectory) {
+                        await fetch('/api/local/navigate', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ path: file.fullPath })
+                        });
+                        await fetchStatus();
+                        await loadLocalFiles();
+                    }
+                });
+
+                localListBody.appendChild(tr);
+            });
+        }
+
+        // Load client remote files
+        async function loadRemoteFiles() {
+            if (!isClientConnected) return;
+
+            const res = await fetch('/api/client/list');
+            if (res.status === 401) return;
+            const files = await res.json();
+            
+            remoteListBody.innerHTML = '';
+            selectedRemote = null;
+
+            files.forEach(file => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${escapeHtml(file.name)}</td>
+                    <td>${escapeHtml(file.sizeDisplay)}</td>
+                    <td>${escapeHtml(file.attributes)}</td>
+                `;
+                
+                tr.addEventListener('click', () => {
+                    document.querySelectorAll('#tblRemote tbody tr').forEach(r => r.classList.remove('selected'));
+                    tr.classList.add('selected');
+                    selectedRemote = file;
+                });
+
+                tr.addEventListener('dblclick', async () => {
+                    if (file.isDirectory) {
+                        await fetch('/api/client/navigate', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ path: file.fullPath })
+                        });
+                        await fetchStatus();
+                        await loadRemoteFiles();
+                    }
+                });
+
+                remoteListBody.appendChild(tr);
+            });
+        }
+
+        // File Transfers
+        btnUpload.addEventListener('click', async () => {
+            if (!selectedLocal || selectedLocal.isDirectory) {
+                alert("Select a local file to upload.");
+                return;
+            }
+            lblTransferStatus.innerText = `Uploading ${selectedLocal.name}...`;
+            const res = await fetch('/api/client/transfer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ direction: 'upload', localPath: selectedLocal.fullPath, name: selectedLocal.name })
+            });
+            const data = await res.json();
+            if (data.success) {
+                lblTransferStatus.innerText = "Upload completed.";
+                await loadRemoteFiles();
+            } else {
+                alert("Upload failed: " + data.message);
+            }
+        });
+
+        btnDownload.addEventListener('click', async () => {
+            if (!selectedRemote || selectedRemote.isDirectory) {
+                alert("Select a remote file to download.");
+                return;
+            }
+            lblTransferStatus.innerText = `Downloading ${selectedRemote.name}...`;
+            const res = await fetch('/api/client/transfer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ direction: 'download', remotePath: selectedRemote.fullPath, name: selectedRemote.name })
+            });
+            const data = await res.json();
+            if (data.success) {
+                lblTransferStatus.innerText = "Download completed.";
+                await loadLocalFiles();
+            } else {
+                alert("Download failed: " + data.message);
+            }
+        });
+
+        btnDelete.addEventListener('click', async () => {
+            if (!selectedRemote || selectedRemote.name === '..') {
+                alert("Select a remote file to delete.");
+                return;
+            }
+            if (!confirm(`Permanently delete '${selectedRemote.name}' on remote client?`)) return;
+
+            lblTransferStatus.innerText = `Deleting ${selectedRemote.name}...`;
+            const res = await fetch('/api/client/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ remotePath: selectedRemote.fullPath, isDirectory: selectedRemote.isDirectory })
+            });
+            const data = await res.json();
+            if (data.success) {
+                lblTransferStatus.innerText = "Deleted remote file.";
+                await loadRemoteFiles();
+            } else {
+                alert("Deletion failed: " + data.message);
+            }
+        });
+
+        btnNewFolder.addEventListener('click', async () => {
+            const folderName = prompt("Enter directory name:", "NewFolder");
+            if (!folderName) return;
+
+            const res = await fetch('/api/client/newfolder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: folderName })
+            });
+            const data = await res.json();
+            if (data.success) {
+                await loadRemoteFiles();
+            } else {
+                alert("Failed: " + data.message);
+            }
+        });
+
+        btnRefresh.addEventListener('click', async () => {
+            await loadLocalFiles();
+            await loadRemoteFiles();
+        });
+
+        // Local Server Config Handlers
+        btnToggleServer.addEventListener('click', async () => {
+            if (isRunning) {
+                await fetch('/api/stop', { method: 'POST' });
+            } else {
+                await saveConfig();
+                const res = await fetch('/api/start', { method: 'POST' });
+                const data = await res.json();
+                if (!data.success) alert("Start failed: " + data.message);
+            }
+            fetchStatus();
+        });
+
+        async function saveConfig() {
+            const config = {
+                port: parseInt(serverPort.value),
+                sharedFolder: sharedFolder.value
+            };
+            await fetch('/api/configure', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(config)
+            });
+        }
+
+        let lastLogsCount = 0;
+        function syncLogs(incomingLogs) {
+            if (incomingLogs.length === lastLogsCount) return;
+            const fresh = incomingLogs.slice(lastLogsCount);
+            fresh.forEach(log => {
+                const entry = document.createElement('div');
+                let typeClass = 'log-info';
+                if (log.includes('authenticated successfully')) typeClass = 'log-success';
+                else if (log.includes('failed') || log.includes('Warning') || log.includes('Error')) typeClass = 'log-error';
+                
+                const timeStr = new Date().toTimeString().split(' ')[0];
+                entry.className = `log-entry ${typeClass}`;
+                entry.innerHTML = `<span class="log-time">${timeStr}</span>${escapeHtml(log)}`;
+                logConsole.appendChild(entry);
+            });
+            lastLogsCount = incomingLogs.length;
+            if (autoScrollCheck.checked) {
+                logConsole.scrollTop = logConsole.scrollHeight;
+            }
+        }
+
+        btnClearLogs.addEventListener('click', () => {
+            logConsole.innerHTML = '';
+            lastLogsCount = 0;
+        });
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        let discoveredClients = [];
+
+        async function fetchDiscoveredClients() {
+            try {
+                const res = await fetch('/api/master/discovered');
+                if (res.status === 401) return;
+                discoveredClients = await res.json();
+                
+                const selectedIpPort = selDiscoveredClients.value;
+                selDiscoveredClients.innerHTML = '';
+                
+                if (discoveredClients.length === 0 && (!isClientConnected || !selectedIpPort)) {
+                    const opt = document.createElement('option');
+                    opt.value = "";
+                    opt.innerText = "-- No Active Clients Detected --";
+                    selDiscoveredClients.appendChild(opt);
+                    return;
+                }
+                
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = "";
+                defaultOpt.innerText = `-- Select a Client (${discoveredClients.length} detected) --`;
+                selDiscoveredClients.appendChild(defaultOpt);
+                
+                discoveredClients.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = `${c.ip}:${c.port}`;
+                    opt.innerText = `${c.name} (${c.ip}:${c.port})`;
+                    selDiscoveredClients.appendChild(opt);
+                });
+                
+                // If a client is currently connected, make sure it remains in the select options
+                if (isClientConnected && selectedIpPort) {
+                    const exists = discoveredClients.some(c => `${c.ip}:${c.port}` === selectedIpPort);
+                    if (!exists) {
+                        const opt = document.createElement('option');
+                        opt.value = selectedIpPort;
+                        opt.innerText = `Connected Client (${selectedIpPort})`;
+                        selDiscoveredClients.appendChild(opt);
+                    }
+                    selDiscoveredClients.value = selectedIpPort;
+                } else {
+                    selDiscoveredClients.value = selectedIpPort;
+                }
+            } catch (err) {
+                console.error("Discovery error:", err);
+            }
+        }
+
+        let isConnecting = false;
+
+        async function connectClient(client) {
+            if (isConnecting) return;
+            isConnecting = true;
+            lblTransferStatus.innerText = "Connecting to client...";
+            const credentials = {
+                host: client.ip,
+                port: parseInt(client.port),
+                username: client.user,
+                password: client.pass
+            };
+
+            try {
+                const res = await fetch('/api/client/connect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(credentials)
+                });
+                const result = await res.json();
+
+                if (result.success) {
+                    lblTransferStatus.innerText = "Connected to client.";
+                    await fetchStatus();
+                    await loadRemoteFiles();
+                } else {
+                    alert("Connection failed: " + result.message);
+                    lblTransferStatus.innerText = "Connection failed.";
+                    selDiscoveredClients.value = "";
+                    await fetchStatus();
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Connection failed: " + err.message);
+                lblTransferStatus.innerText = "Connection failed.";
+                selDiscoveredClients.value = "";
+                await fetchStatus();
+            } finally {
+                isConnecting = false;
+            }
+        }
+
+        selDiscoveredClients.addEventListener('change', async () => {
+            if (!selDiscoveredClients.value) {
+                if (isClientConnected) {
+                    await disconnectClient();
+                }
+                return;
+            }
+            
+            const key = selDiscoveredClients.value;
+            // Guard: If we are already connected to this client, do nothing
+            if (isClientConnected && key === `${txtClientHost.value}:${txtClientPort.value}`) {
+                return;
+            }
+            
+            const client = discoveredClients.find(c => `${c.ip}:${c.port}` === key);
+            if (!client) return;
+
+            txtClientHost.value = client.ip;
+            txtClientPort.value = client.port;
+            txtClientUser.value = client.user;
+            txtClientPass.value = client.pass;
+
+            await connectClient(client);
+        });
+
+        btnRefreshDiscovered.addEventListener('click', fetchDiscoveredClients);
+
+        // Initialize session check
+        fetch('/api/status').then(res => {
+            if (res.status === 401) {
+                loginOverlay.style.display = 'flex';
+            } else {
+                loginOverlay.style.display = 'none';
+                initDashboard();
+            }
+        });
+    </script>
+</body>
+</html>
